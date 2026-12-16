@@ -164,7 +164,7 @@ private fun buildMediaItem(videoUri: Uri, subtitleUri: Uri?): MediaItem {
 
 private fun buildTrackOptions(
     tracks: Tracks,
-    @C.TrackType trackType: Int,
+    trackType: Int,
     includeOffOption: Boolean,
     fallbackPrefix: String
 ): List<TrackOption> {
@@ -230,9 +230,7 @@ private fun VideoViewportWithSubtitles(
     exoPlayer: ExoPlayer,
     activeCues: List<Cue>,
     subtitleFontScale: Float,
-    subtitleOffsetMs: Long,
     subtitleStyle: SubtitleStylePreset,
-    currentPosMs: Long,
     showEmptyPrompt: Boolean,
     seekEnabled: Boolean,
     onSingleTap: (() -> Unit)? = null,
@@ -241,22 +239,6 @@ private fun VideoViewportWithSubtitles(
     onRendererCreated: (VideoSharpenRenderer) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val effectivePosMs = currentPosMs + subtitleOffsetMs
-    val visibleCues = remember(activeCues, subtitleOffsetMs, effectivePosMs) {
-        if (activeCues.isEmpty()) {
-            emptyList()
-        } else if (subtitleOffsetMs == 0L) {
-            activeCues
-        } else {
-            activeCues.filter { cue ->
-                val startMs = cue.startTimeUs / 1000L
-                val endMs = cue.endTimeUs / 1000L
-                val hasTiming = startMs > 0L || endMs > 0L
-                !hasTiming || (effectivePosMs >= startMs && (endMs <= 0L || effectivePosMs <= endMs))
-            }
-        }
-    }
-
     var seekFeedbackSide by remember { mutableStateOf<SeekSide?>(null) }
     var seekFeedbackText by remember { mutableStateOf("") }
     var feedbackTrigger by remember { mutableIntStateOf(0) }
@@ -307,7 +289,7 @@ private fun VideoViewportWithSubtitles(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (visibleCues.isNotEmpty()) {
+        if (activeCues.isNotEmpty()) {
             AndroidView(
                 factory = { ctx ->
                     SubtitleView(ctx).apply {
@@ -315,7 +297,7 @@ private fun VideoViewportWithSubtitles(
                         setApplyEmbeddedStyles(false)
                         setStyle(subtitleStyle.toCaptionStyleCompat())
                         setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitleFontScale)
-                        setCues(visibleCues)
+                        setCues(activeCues)
                     }
                 },
                 update = { subtitleView ->
@@ -323,7 +305,7 @@ private fun VideoViewportWithSubtitles(
                     subtitleView.setApplyEmbeddedStyles(false)
                     subtitleView.setStyle(subtitleStyle.toCaptionStyleCompat())
                     subtitleView.setFractionalTextSize(SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subtitleFontScale)
-                    subtitleView.setCues(visibleCues)
+                    subtitleView.setCues(activeCues)
                 },
                 modifier = Modifier
                     .fillMaxSize()
@@ -848,9 +830,7 @@ fun EnhancedPlayerScreen() {
             exoPlayer = exoPlayer,
             activeCues = activeCues,
             subtitleFontScale = subtitleFontScale,
-            subtitleOffsetMs = subtitleOffsetMs,
             subtitleStyle = subtitleStyle,
-            currentPosMs = currentPosMs,
             showEmptyPrompt = false,
             seekEnabled = false,
             onDoubleTapSeek = { _, _ -> },
@@ -1066,9 +1046,7 @@ fun EnhancedPlayerScreen() {
                 exoPlayer = exoPlayer,
                 activeCues = activeCues,
                 subtitleFontScale = subtitleFontScale,
-                subtitleOffsetMs = subtitleOffsetMs,
                 subtitleStyle = subtitleStyle,
-                currentPosMs = currentPosMs,
                 showEmptyPrompt = false,
                 seekEnabled = videoUri != null,
                 onSingleTap = {
@@ -1222,9 +1200,7 @@ fun EnhancedPlayerScreen() {
             exoPlayer = exoPlayer,
             activeCues = activeCues,
             subtitleFontScale = subtitleFontScale,
-            subtitleOffsetMs = subtitleOffsetMs,
             subtitleStyle = subtitleStyle,
-            currentPosMs = currentPosMs,
             showEmptyPrompt = videoUri == null,
             seekEnabled = videoUri != null,
             onDoubleTapSeek = { _, delta -> seekByMs(delta) },
