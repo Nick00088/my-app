@@ -276,13 +276,19 @@ private fun VideoViewportWithSubtitles(
         AndroidView(
             factory = { ctx ->
                 GLSurfaceView(ctx).apply {
-                    setEGLContextClientVersion(2)
-                    val r = VideoSharpenRenderer(exoPlayer) { surface ->
-                        exoPlayer.setVideoSurface(surface)
+                    try {
+                        setEGLContextClientVersion(2)
+                        val r = VideoSharpenRenderer(exoPlayer) { surface ->
+                            try {
+                                exoPlayer.setVideoSurface(surface)
+                            } catch (_: Throwable) {
+                            }
+                        }
+                        onRendererCreated(r)
+                        setRenderer(r)
+                        renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+                    } catch (_: Throwable) {
                     }
-                    onRendererCreated(r)
-                    setRenderer(r)
-                    renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
                     onSurfaceViewCreated(this)
                 }
             },
@@ -362,13 +368,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isReceiverRegistered) {
-            ContextCompat.registerReceiver(
-                this,
-                pipControlReceiver,
-                IntentFilter(ACTION_PIP_PLAY_PAUSE),
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-            isReceiverRegistered = true
+            try {
+                ContextCompat.registerReceiver(
+                    this,
+                    pipControlReceiver,
+                    IntentFilter(ACTION_PIP_PLAY_PAUSE),
+                    ContextCompat.RECEIVER_NOT_EXPORTED
+                )
+                isReceiverRegistered = true
+            } catch (_: Throwable) {
+            }
         }
 
         setContent {
@@ -388,7 +397,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         if (isReceiverRegistered) {
-            unregisterReceiver(pipControlReceiver)
+            try {
+                unregisterReceiver(pipControlReceiver)
+            } catch (_: Throwable) {
+            }
             isReceiverRegistered = false
         }
         onPipChangedCallback = null
@@ -445,8 +457,8 @@ fun EnhancedPlayerScreen() {
     var glSurfaceView by remember { mutableStateOf<GLSurfaceView?>(null) }
     var renderer by remember { mutableStateOf<VideoSharpenRenderer?>(null) }
 
-    val exoPlayer = remember {
-        ExoPlayer.Builder(context).build().apply {
+    val exoPlayer = remember(context) {
+        ExoPlayer.Builder(context.applicationContext).build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             setPlaybackSpeed(1.0f)
             volume = 1f
@@ -528,8 +540,11 @@ fun EnhancedPlayerScreen() {
 
     LaunchedEffect(isPlaying, isInPipMode, aspectRatio) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && isInPipMode) {
-            buildPipParams(isPlaying, aspectRatio)?.let { params ->
-                mainActivity?.setPictureInPictureParams(params)
+            try {
+                buildPipParams(isPlaying, aspectRatio)?.let { params ->
+                    mainActivity?.setPictureInPictureParams(params)
+                }
+            } catch (_: Throwable) {
             }
         }
     }
@@ -587,9 +602,12 @@ fun EnhancedPlayerScreen() {
 
     fun enterPipMode() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val act = mainActivity ?: return
-            val params = buildPipParams(exoPlayer.isPlaying, aspectRatio) ?: return
-            act.enterPictureInPictureMode(params)
+            try {
+                val act = mainActivity ?: return
+                val params = buildPipParams(exoPlayer.isPlaying, aspectRatio) ?: return
+                act.enterPictureInPictureMode(params)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -773,7 +791,10 @@ fun EnhancedPlayerScreen() {
                     glSurfaceView?.onResume()
                 }
                 Lifecycle.Event.ON_DESTROY -> {
-                    exoPlayer.clearVideoSurface()
+                    try {
+                        exoPlayer.clearVideoSurface()
+                    } catch (_: Throwable) {
+                    }
                     renderer?.release()
                     exoPlayer.release()
                 }
@@ -784,7 +805,10 @@ fun EnhancedPlayerScreen() {
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            exoPlayer.clearVideoSurface()
+            try {
+                exoPlayer.clearVideoSurface()
+            } catch (_: Throwable) {
+            }
             renderer?.release()
             exoPlayer.release()
         }
